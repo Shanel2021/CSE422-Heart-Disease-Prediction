@@ -167,12 +167,13 @@ RESULTS["corr_with_target"] = corr["target"].drop(["target", "num"]).round(3).so
 corr["target"].drop(["target"]).sort_values()
 ''')
 code(r'''
-pp = dataset[["age", "trestbps", "thalch", "oldpeak", "target"]].dropna().copy()
-pp["target"] = pp["target"].map({0: "No disease", 1: "Disease"})
-g = sns.pairplot(pp, hue="target", palette={"No disease": CAT[0], "Disease": CAT[1]},
-                 plot_kws={"s": 14, "alpha": .6, "edgecolor": "white", "linewidth": .4}, height=2.1)
-g._legend.set_title("")
-plt.savefig("figures/pairplot.png"); plt.show()
+# scatter matrix of the main numeric features, coloured by class (blue = no disease, orange = disease)
+from matplotlib.colors import ListedColormap
+sm = dataset[["age", "trestbps", "thalch", "oldpeak", "target"]].dropna()   # plot only complete rows
+pd.plotting.scatter_matrix(sm[["age", "trestbps", "thalch", "oldpeak"]], c=sm["target"],
+                           cmap=ListedColormap(CAT[:2]), figsize=(10, 10), marker="o",
+                           hist_kwds={"bins": 20, "color": CAT[0]}, s=20, alpha=.6)
+plt.savefig("figures/scatter_matrix.png"); plt.show()
 ''')
 code(r'''
 fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
@@ -241,16 +242,21 @@ md("**Problem 4:** `ca` and `thal` are more than half empty. **Solution:** drop 
 code(r'''
 dataset = dataset.drop(["ca", "thal"], axis=1)
 ''')
-md("**Problem 5:** missing numeric values. **Solution:** fill with the median.")
+md("**Problem 5:** missing numeric values. **Solution:** impute with the median using `SimpleImputer`.")
 code(r'''
-for c in ["trestbps", "chol", "thalch", "oldpeak"]:
-    dataset[c] = dataset[c].fillna(dataset[c].median())
+from sklearn.impute import SimpleImputer
+num_cols = ["trestbps", "chol", "thalch", "oldpeak"]
+impute = SimpleImputer(missing_values=np.nan, strategy="median")
+impute.fit(dataset[num_cols])
+dataset[num_cols] = impute.transform(dataset[num_cols])
 ''')
 md("**Problem 6:** missing categorical values. **Solution:** fill with the mode; missing `slope` becomes 'unknown'.")
 code(r'''
-for c in ["fbs", "exang", "restecg"]:
-    dataset[c] = dataset[c].fillna(dataset[c].mode()[0])
-dataset["slope"] = dataset["slope"].fillna("unknown")
+cat_cols = ["fbs", "exang", "restecg"]
+impute_cat = SimpleImputer(missing_values=np.nan, strategy="most_frequent")
+dataset[cat_cols] = impute_cat.fit_transform(dataset[cat_cols])
+impute_slope = SimpleImputer(missing_values=np.nan, strategy="constant", fill_value="unknown")
+dataset[["slope"]] = impute_slope.fit_transform(dataset[["slope"]])
 dataset.isnull().sum()
 ''')
 md("**Problem 7:** `dataset` (hospital) describes where the data came from, not the patient. **Solution:** drop it, and drop `num` (replaced by `target`).")
@@ -273,8 +279,16 @@ dataset.head()
 md("**Problem 9:** features have very different ranges. **Solution:** Min-Max scaling, fitted on the training set only.")
 
 md("# **Feature Selection**")
+md("Check for highly correlated features: a feature correlated above 0.75 with two or more others would be redundant and dropped.")
 code(r'''
-x_data = dataset.drop(columns=["target"])
+feat_corr = dataset.drop(columns=["target"]).corr().abs()
+high = {c: int(((feat_corr[c] > 0.75) & (feat_corr.index != c)).sum()) for c in feat_corr.columns}
+to_drop = [c for c, n in high.items() if n >= 2]
+print("Features to drop:", to_drop if to_drop else "none")
+''')
+code(r'''
+# features (x) and label (y)
+x_data = dataset.drop(columns=["target"] + to_drop)
 y_data = dataset["target"]
 print(x_data.shape, y_data.shape)
 x_data.columns.tolist()
@@ -296,10 +310,14 @@ print("Train:", x_train.shape, " Test:", x_test.shape)
 print("Train class share:", y_train.value_counts(normalize=True).round(3).to_dict())
 print("Test  class share:", y_test.value_counts(normalize=True).round(3).to_dict())
 
-scaler = MinMaxScaler().fit(x_train)                 # fitted on training data only
+scaler = MinMaxScaler()
+scaler.fit(x_train)                                  # fit on the training data only
+print("per-feature minimum before scaling:\n {}".format(x_train.min(axis=0).values))
+print("per-feature maximum before scaling:\n {}".format(x_train.max(axis=0).values))
 x_train = pd.DataFrame(scaler.transform(x_train), columns=x_data.columns)
 x_test = pd.DataFrame(scaler.transform(x_test), columns=x_data.columns)
-x_train.describe().loc[["min", "max"]].round(2)
+print("per-feature minimum after scaling:\n {}".format(x_train.min(axis=0).values))
+print("per-feature maximum after scaling:\n {}".format(x_train.max(axis=0).values))
 ''')
 
 md("""
@@ -312,31 +330,32 @@ from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_s
                              roc_curve, confusion_matrix, ConfusionMatrixDisplay, classification_report)
 scores, probas, preds, reports = {}, {}, {}, {}
 
-def evaluate(name, model, slug):
-    model.fit(x_train, y_train)
-    p = model.predict(x_test); pr = model.predict_proba(x_test)[:, 1]
-    preds[name], probas[name] = p, pr
-    scores[name] = {"train_accuracy": model.score(x_train, y_train), "accuracy": accuracy_score(y_test, p),
-                    "precision": precision_score(y_test, p), "recall": recall_score(y_test, p),
-                    "f1": f1_score(y_test, p), "auc": roc_auc_score(y_test, pr)}
-    reports[name] = classification_report(y_test, p, target_names=["No disease", "Disease"], output_dict=True)
-    print(f"Training accuracy: {scores[name]['train_accuracy']:.4f}")
-    print(f"Testing accuracy : {scores[name]['accuracy']:.4f}\n")
-    print(classification_report(y_test, p, target_names=["No disease", "Disease"]))
+def record(name, model, y_pred, slug):
+    """Save the model's results for the comparison section and draw its confusion matrix."""
+    preds[name] = y_pred
+    probas[name] = model.predict_proba(x_test)[:, 1]
+    scores[name] = {"train_accuracy": model.score(x_train, y_train), "accuracy": accuracy_score(y_test, y_pred),
+                    "precision": precision_score(y_test, y_pred), "recall": recall_score(y_test, y_pred),
+                    "f1": f1_score(y_test, y_pred), "auc": roc_auc_score(y_test, probas[name])}
+    reports[name] = classification_report(y_test, y_pred, target_names=["No disease", "Disease"], output_dict=True)
     fig, ax = plt.subplots(figsize=(3.8, 3.4))
-    ConfusionMatrixDisplay(confusion_matrix(y_test, p), display_labels=["No disease", "Disease"]).plot(
+    ConfusionMatrixDisplay(confusion_matrix(y_test, y_pred), display_labels=["No disease", "Disease"]).plot(
         ax=ax, cmap=BLUES, colorbar=False, im_kw={"vmin": 0, "vmax": 160})
     ax.grid(False); ax.set_title(f"{name}: confusion matrix", loc="left")
     save(f"confusion_matrix_{slug}")
-    return model
 ''')
-md("## K-Nearest Neighbours\n`k` is chosen by 5-fold cross-validation on the training set.")
+md("## K-Nearest Neighbours\nFirst pick `k`: try odd values and keep the one with the best 5-fold cross-validation accuracy on the training set.")
 code(r'''
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import cross_val_score
 ks = list(range(1, 32, 2))
-val_acc = [cross_val_score(KNeighborsClassifier(n_neighbors=k), x_train, y_train, cv=5).mean() for k in ks]
-best_k = ks[int(np.argmax(val_acc))]; RESULTS["best_k"] = best_k
+val_acc = []
+for k in ks:
+    knn = KNeighborsClassifier(n_neighbors=k)
+    val_acc.append(cross_val_score(knn, x_train, y_train, cv=5).mean())
+best_k = ks[int(np.argmax(val_acc))]
+print("Best k:", best_k)
+RESULTS["best_k"] = best_k
 RESULTS["knn_val"] = dict(zip(ks, [round(v, 4) for v in val_acc]))
 fig, ax = plt.subplots(figsize=(6, 3.3))
 ax.plot(ks, val_acc, color=CAT[0], lw=2, marker="o", ms=5)
@@ -344,29 +363,59 @@ ax.axvline(best_k, color="#9c9c9c", ls="--", lw=1)
 ax.set_xlabel("k (neighbours)"); ax.set_ylabel("5-fold CV accuracy")
 ax.set_title(f"KNN: best cross-validated accuracy at k = {best_k}", loc="left")
 save("knn_k")
-knn = evaluate("KNN", KNeighborsClassifier(n_neighbors=best_k), "knn")
+''')
+code(r'''
+knn = KNeighborsClassifier(n_neighbors=best_k)
+knn.fit(x_train, y_train)
+y_pred = knn.predict(x_test)
+print("Training accuracy: {:.4f}".format(knn.score(x_train, y_train)))
+print("Test set accuracy: {:.4f}".format(knn.score(x_test, y_test)))
+print(classification_report(y_test, y_pred))
+record("KNN", knn, y_pred, "knn")
 ''')
 md("## Decision Tree Classifier")
 code(r'''
 from sklearn.tree import DecisionTreeClassifier
-dt = evaluate("Decision Tree", DecisionTreeClassifier(criterion="entropy", max_depth=4, min_samples_leaf=10,
-                                                      random_state=SEED), "dt")
+dt = DecisionTreeClassifier(criterion="entropy", max_depth=4, min_samples_leaf=10, random_state=SEED)
+dt.fit(x_train, y_train)
+y_pred = dt.predict(x_test)
+print("Training accuracy: {:.4f}".format(dt.score(x_train, y_train)))
+print("Test set accuracy: {:.4f}".format(dt.score(x_test, y_test)))
+print(classification_report(y_test, y_pred))
+record("Decision Tree", dt, y_pred, "dt")
 ''')
 md("## Logistic Regression Classifier")
 code(r'''
 from sklearn.linear_model import LogisticRegression
-log = evaluate("Logistic Regression", LogisticRegression(max_iter=1000, random_state=SEED), "lr")
+log = LogisticRegression(max_iter=1000, random_state=SEED)
+log.fit(x_train, y_train)
+y_pred = log.predict(x_test)
+print("Training accuracy: {:.4f}".format(log.score(x_train, y_train)))
+print("Test set accuracy: {:.4f}".format(accuracy_score(y_test, y_pred)))
+print(classification_report(y_test, y_pred))
+record("Logistic Regression", log, y_pred, "lr")
 ''')
 md("## Naive Bayes Classifier")
 code(r'''
 from sklearn.naive_bayes import GaussianNB
-gnb = evaluate("Naive Bayes", GaussianNB(), "nb")
+gnb = GaussianNB()
+gnb.fit(x_train, y_train)
+y_pred = gnb.predict(x_test)
+print("Training accuracy: {:.4f}".format(gnb.score(x_train, y_train)))
+print("Test set accuracy: {:.4f}".format(gnb.score(x_test, y_test)))
+print(classification_report(y_test, y_pred))
+record("Naive Bayes", gnb, y_pred, "nb")
 ''')
 md("## Neural Network\nTwo hidden layers (32 and 16 neurons) with early stopping.")
 code(r'''
 from sklearn.neural_network import MLPClassifier
-nn = evaluate("Neural Network", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=1e-2, max_iter=1000,
-                                              early_stopping=True, random_state=SEED), "nn")
+nn = MLPClassifier(hidden_layer_sizes=(32, 16), alpha=1e-2, max_iter=1000, early_stopping=True, random_state=SEED)
+nn.fit(x_train, y_train)
+y_pred = nn.predict(x_test)
+print("Training accuracy: {:.4f}".format(nn.score(x_train, y_train)))
+print("Test set accuracy: {:.4f}".format(nn.score(x_test, y_test)))
+print(classification_report(y_test, y_pred))
+record("Neural Network", nn, y_pred, "nn")
 RESULTS["nn_epochs"] = int(nn.n_iter_)
 fig, ax = plt.subplots(figsize=(6, 3.3))
 ax.plot(nn.loss_curve_, color=CAT[0], lw=2, label="Training loss")
@@ -424,6 +473,15 @@ save("kmeans_clusters")
 
 md("# **Model Selection / Comparison Analysis**")
 code(r'''
+# error and accuracy counted by hand, then the full table
+for name, y_pred in preds.items():
+    count = 0
+    for i in range(len(y_test)):
+        if y_pred[i] != y_test.iloc[i]:
+            count = count + 1
+    error = count / len(y_pred)
+    print("{:20s} Error = {:.2f}%   Accuracy = {:.2f}%".format(name, error * 100, (1 - error) * 100))
+
 score_df = pd.DataFrame(scores).T
 score_df["error"] = 1 - score_df["accuracy"]
 RESULTS["scores"] = score_df.round(4).to_dict(orient="index")
@@ -485,12 +543,17 @@ ax.set_xlabel("Coefficient (Min-Max scaled features)")
 ax.set_title("Logistic regression: towards disease (orange) or away (blue)", loc="left")
 save("lr_coefficients")
 ''')
-md("# **Model Testing: single instance**")
+md("# **Making Predictions: a new patient**")
 code(r'''
-sample = x_test.iloc[[0]]
-print("True label:", int(y_test.iloc[0]))
+# a new patient, written the same way as the cleaned data, then scaled with the same scaler
+new_patient = {"age": 58, "sex": 1, "trestbps": 140, "chol": 260, "fbs": 0, "thalch": 120, "exang": 1,
+               "oldpeak": 2.0, "cp_asymptomatic": 1, "restecg_normal": 1, "slope_flat": 1}
+X_new = pd.DataFrame([[new_patient.get(c, 0) for c in x_data.columns]], columns=x_data.columns)
+X_new = pd.DataFrame(scaler.transform(X_new), columns=x_data.columns)
+print("X_new.shape:", X_new.shape)
 for name, m in [("KNN", knn), ("Decision Tree", dt), ("Logistic Regression", log), ("Naive Bayes", gnb), ("Neural Network", nn)]:
-    print(f"{name:20s} predicts {int(m.predict(sample)[0])}  (P(disease) = {m.predict_proba(sample)[0, 1]:.2f})")
+    prediction = m.predict(X_new)
+    print("{:20s} Prediction: {}  ({})".format(name, prediction[0], "disease" if prediction[0] == 1 else "no disease"))
 
 with open("results.json", "w") as f:
     json.dump(RESULTS, f, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o))
