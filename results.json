@@ -1,0 +1,374 @@
+{
+  "shape": [
+    920,
+    16
+  ],
+  "class_counts_5": {
+    "0": 411,
+    "1": 265,
+    "2": 109,
+    "3": 107,
+    "4": 28
+  },
+  "class_counts_2": {
+    "0": 411,
+    "1": 509
+  },
+  "corr_with_target": {
+    "thalch": -0.395,
+    "cp": -0.385,
+    "slope": -0.337,
+    "chol": -0.231,
+    "restecg": 0.059,
+    "trestbps": 0.106,
+    "fbs": 0.143,
+    "thal": 0.253,
+    "age": 0.283,
+    "dataset": 0.296,
+    "sex": 0.307,
+    "oldpeak": 0.386,
+    "ca": 0.456,
+    "exang": 0.464
+  },
+  "rate_by": {
+    "cp": {
+      "asymptomatic": 0.79,
+      "atypical angina": 0.138,
+      "non-anginal": 0.358,
+      "typical angina": 0.435
+    },
+    "sex": {
+      "Female": 0.258,
+      "Male": 0.632
+    },
+    "exang": {
+      "false": 0.364,
+      "true": 0.837
+    },
+    "dataset": {
+      "Cleveland": 0.457,
+      "Hungary": 0.362,
+      "Switzerland": 0.935,
+      "VA Long Beach": 0.745
+    }
+  },
+  "missing": {
+    "restecg": 2,
+    "chol": 30,
+    "thalch": 55,
+    "exang": 55,
+    "trestbps": 59,
+    "oldpeak": 62,
+    "fbs": 90,
+    "slope": 309,
+    "thal": 486,
+    "ca": 611
+  },
+  "duplicates": 2,
+  "chol_zero": 172,
+  "trestbps_zero": 1,
+  "n_features_final": 19,
+  "split": {
+    "train": 642,
+    "test": 276
+  },
+  "best_k": 19,
+  "knn_val": {
+    "1": 0.7164,
+    "3": 0.7617,
+    "5": 0.7587,
+    "7": 0.7602,
+    "9": 0.7758,
+    "11": 0.7789,
+    "13": 0.7758,
+    "15": 0.7852,
+    "17": 0.7945,
+    "19": 0.8008,
+    "21": 0.7883,
+    "23": 0.7914,
+    "25": 0.7945,
+    "27": 0.7867,
+    "29": 0.7867,
+    "31": 0.782
+  },
+  "nn_epochs": 29,
+  "kmeans_sil_by_k": {
+    "2": 0.1759,
+    "3": 0.2136,
+    "4": 0.1993,
+    "5": 0.2072,
+    "6": 0.209,
+    "7": 0.2343,
+    "8": 0.2291
+  },
+  "kmeans": {
+    "silhouette_k2": 0.1759,
+    "ari": 0.2307,
+    "agreement_with_labels": 0.7407,
+    "cluster_sizes": {
+      "0": 378,
+      "1": 540
+    },
+    "disease_rate_by_cluster": {
+      "0": 0.857,
+      "1": 0.341
+    }
+  },
+  "scores": {
+    "KNN": {
+      "train_accuracy": 0.8022,
+      "accuracy": 0.7899,
+      "precision": 0.7987,
+      "recall": 0.8301,
+      "f1": 0.8141,
+      "auc": 0.8602,
+      "error": 0.2101
+    },
+    "Decision Tree": {
+      "train_accuracy": 0.8006,
+      "accuracy": 0.7609,
+      "precision": 0.7736,
+      "recall": 0.8039,
+      "f1": 0.7885,
+      "auc": 0.8156,
+      "error": 0.2391
+    },
+    "Logistic Regression": {
+      "train_accuracy": 0.8006,
+      "accuracy": 0.8261,
+      "precision": 0.8387,
+      "recall": 0.8497,
+      "f1": 0.8442,
+      "auc": 0.8765,
+      "error": 0.1739
+    },
+    "Naive Bayes": {
+      "train_accuracy": 0.7897,
+      "accuracy": 0.7826,
+      "precision": 0.8252,
+      "recall": 0.7712,
+      "f1": 0.7973,
+      "auc": 0.8783,
+      "error": 0.2174
+    },
+    "Neural Network": {
+      "train_accuracy": 0.7975,
+      "accuracy": 0.7935,
+      "precision": 0.8117,
+      "recall": 0.817,
+      "f1": 0.8143,
+      "auc": 0.8672,
+      "error": 0.2065
+    }
+  },
+  "reports": {
+    "KNN": {
+      "No disease": {
+        "precision": 0.7777777777777778,
+        "recall": 0.7398373983739838,
+        "f1-score": 0.7583333333333333,
+        "support": 123.0
+      },
+      "Disease": {
+        "precision": 0.7987421383647799,
+        "recall": 0.8300653594771242,
+        "f1-score": 0.8141025641025641,
+        "support": 153.0
+      },
+      "accuracy": 0.7898550724637681,
+      "macro avg": {
+        "precision": 0.7882599580712788,
+        "recall": 0.784951378925554,
+        "f1-score": 0.7862179487179487,
+        "support": 276.0
+      },
+      "weighted avg": {
+        "precision": 0.7893993254944855,
+        "recall": 0.7898550724637681,
+        "f1-score": 0.7892488851727982,
+        "support": 276.0
+      }
+    },
+    "Decision Tree": {
+      "No disease": {
+        "precision": 0.7435897435897436,
+        "recall": 0.7073170731707317,
+        "f1-score": 0.725,
+        "support": 123.0
+      },
+      "Disease": {
+        "precision": 0.7735849056603774,
+        "recall": 0.803921568627451,
+        "f1-score": 0.7884615384615384,
+        "support": 153.0
+      },
+      "accuracy": 0.7608695652173914,
+      "macro avg": {
+        "precision": 0.7585873246250605,
+        "recall": 0.7556193208990913,
+        "f1-score": 0.7567307692307692,
+        "support": 276.0
+      },
+      "weighted avg": {
+        "precision": 0.7602174964767253,
+        "recall": 0.7608695652173914,
+        "f1-score": 0.7601797658862876,
+        "support": 276.0
+      }
+    },
+    "Logistic Regression": {
+      "No disease": {
+        "precision": 0.8099173553719008,
+        "recall": 0.7967479674796748,
+        "f1-score": 0.8032786885245902,
+        "support": 123.0
+      },
+      "Disease": {
+        "precision": 0.8387096774193549,
+        "recall": 0.8496732026143791,
+        "f1-score": 0.8441558441558441,
+        "support": 153.0
+      },
+      "accuracy": 0.8260869565217391,
+      "macro avg": {
+        "precision": 0.8243135163956279,
+        "recall": 0.8232105850470269,
+        "f1-score": 0.8237172663402171,
+        "support": 276.0
+      },
+      "weighted avg": {
+        "precision": 0.8258783165069026,
+        "recall": 0.8260869565217391,
+        "f1-score": 0.8259388508853939,
+        "support": 276.0
+      }
+    },
+    "Naive Bayes": {
+      "No disease": {
+        "precision": 0.7368421052631579,
+        "recall": 0.7967479674796748,
+        "f1-score": 0.765625,
+        "support": 123.0
+      },
+      "Disease": {
+        "precision": 0.8251748251748252,
+        "recall": 0.7712418300653595,
+        "f1-score": 0.7972972972972973,
+        "support": 153.0
+      },
+      "accuracy": 0.782608695652174,
+      "macro avg": {
+        "precision": 0.7810084652189915,
+        "recall": 0.7839948987725172,
+        "f1-score": 0.7814611486486487,
+        "support": 276.0
+      },
+      "weighted avg": {
+        "precision": 0.7858091565185386,
+        "recall": 0.782608695652174,
+        "f1-score": 0.7831824691539365,
+        "support": 276.0
+      }
+    },
+    "Neural Network": {
+      "No disease": {
+        "precision": 0.7704918032786885,
+        "recall": 0.7642276422764228,
+        "f1-score": 0.7673469387755102,
+        "support": 123.0
+      },
+      "Disease": {
+        "precision": 0.8116883116883117,
+        "recall": 0.8169934640522876,
+        "f1-score": 0.8143322475570033,
+        "support": 153.0
+      },
+      "accuracy": 0.7934782608695652,
+      "macro avg": {
+        "precision": 0.7910900574835,
+        "recall": 0.7906105531643552,
+        "f1-score": 0.7908395931662567,
+        "support": 276.0
+      },
+      "weighted avg": {
+        "precision": 0.7933289981579361,
+        "recall": 0.7934782608695652,
+        "f1-score": 0.7933931425565554,
+        "support": 276.0
+      }
+    }
+  },
+  "confusion": {
+    "KNN": [
+      [
+        91,
+        32
+      ],
+      [
+        26,
+        127
+      ]
+    ],
+    "Decision Tree": [
+      [
+        87,
+        36
+      ],
+      [
+        30,
+        123
+      ]
+    ],
+    "Logistic Regression": [
+      [
+        98,
+        25
+      ],
+      [
+        23,
+        130
+      ]
+    ],
+    "Naive Bayes": [
+      [
+        98,
+        25
+      ],
+      [
+        35,
+        118
+      ]
+    ],
+    "Neural Network": [
+      [
+        94,
+        29
+      ],
+      [
+        28,
+        125
+      ]
+    ]
+  },
+  "lr_coef": {
+    "thalch": -1.477,
+    "cp_atypical angina": -0.984,
+    "slope_unknown": -0.35,
+    "slope_upsloping": -0.323,
+    "restecg_normal": -0.239,
+    "cp_non-anginal": -0.208,
+    "restecg_lv hypertrophy": -0.15,
+    "slope_downsloping": -0.067,
+    "cp_typical angina": 0.087,
+    "fbs": 0.134,
+    "trestbps": 0.263,
+    "restecg_st-t abnormality": 0.392,
+    "chol": 0.688,
+    "slope_flat": 0.743,
+    "exang": 0.903,
+    "cp_asymptomatic": 1.108,
+    "sex": 1.385,
+    "oldpeak": 1.417,
+    "age": 1.509
+  }
+}
