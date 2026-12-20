@@ -220,44 +220,44 @@ ax.set_xlabel("Missing values"); ax.set_xlim(0, 720); ax.grid(axis="y", visible=
 ax.set_title("Missing values per column (of 920 rows)", loc="left")
 save("missing_values")
 ''')
-md("**Problem 1:** `id` is only a row number. **Solution:** drop the column.")
+md("**Problem 1:** `id` is just a row number. **Solution:** drop it.")
 code(r'''
 dataset = dataset.drop(["id"], axis=1)
 ''')
-md("**Problem 2:** duplicated patient records. **Solution:** delete the duplicate rows.")
+md("**Problem 2:** duplicate rows. **Solution:** remove them.")
 code(r'''
 RESULTS["duplicates"] = int(dataset.duplicated().sum())
 print("Duplicate rows:", RESULTS["duplicates"])
 dataset = dataset.drop_duplicates().reset_index(drop=True)
 ''')
-md("**Problem 3:** `chol = 0` and `trestbps = 0` are impossible readings (missing data recorded as 0). **Solution:** mark them as NaN so they are imputed with the other missing values.")
+md("**Problem 3:** `chol = 0` and `trestbps = 0` are impossible values. **Solution:** treat them as missing.")
 code(r'''
 RESULTS["chol_zero"] = int((dataset.chol == 0).sum()); RESULTS["trestbps_zero"] = int((dataset.trestbps == 0).sum())
 dataset.loc[dataset.chol == 0, "chol"] = np.nan
 dataset.loc[dataset.trestbps == 0, "trestbps"] = np.nan
 dataset[["chol", "trestbps"]].isnull().sum()
 ''')
-md("**Problem 4:** `ca` (66% missing) and `thal` (53% missing) are mostly empty. **Solution:** delete these columns; imputing more than half of a column would invent most of its values.")
+md("**Problem 4:** `ca` and `thal` are more than half empty. **Solution:** drop them.")
 code(r'''
 dataset = dataset.drop(["ca", "thal"], axis=1)
 ''')
-md("**Problem 5:** numeric columns `trestbps, chol, thalch, oldpeak` still have missing values (3-20%). **Solution:** impute with the column median (robust to the skew and outliers seen in `describe()`).")
+md("**Problem 5:** missing numeric values. **Solution:** fill with the median.")
 code(r'''
 for c in ["trestbps", "chol", "thalch", "oldpeak"]:
     dataset[c] = dataset[c].fillna(dataset[c].median())
 ''')
-md("**Problem 6:** categorical columns `fbs, exang, restecg, slope` have missing values. **Solution:** `fbs`, `exang`, `restecg` are missing in few rows so they take the mode; `slope` is missing in 34% of rows, so 'unknown' becomes its own category instead of guessing.")
+md("**Problem 6:** missing categorical values. **Solution:** fill with the mode; missing `slope` becomes 'unknown'.")
 code(r'''
 for c in ["fbs", "exang", "restecg"]:
     dataset[c] = dataset[c].fillna(dataset[c].mode()[0])
 dataset["slope"] = dataset["slope"].fillna("unknown")
 dataset.isnull().sum()
 ''')
-md("**Problem 7:** `dataset` records which hospital the patient came from. It is not a patient measurement and its disease rate (36%-93%) reflects how each hospital selected patients. **Solution:** drop it so the model learns from clinical features only. `num` is replaced by the binary `target`.")
+md("**Problem 7:** `dataset` (hospital) describes where the data came from, not the patient. **Solution:** drop it, and drop `num` (replaced by `target`).")
 code(r'''
 dataset = dataset.drop(["dataset", "num"], axis=1)
 ''')
-md("**Problem 8:** models need numbers but `sex, fbs, exang` are text/boolean and `cp, restecg, slope` are nominal text. **Solution:** label-encode the two-valued columns to 0/1 and one-hot encode the nominal ones (they have no order, so integer codes would invent one).")
+md("**Problem 8:** text columns. **Solution:** label-encode the two-valued ones, one-hot encode `cp`, `restecg`, `slope`.")
 code(r'''
 from sklearn.preprocessing import LabelEncoder
 enc = LabelEncoder()
@@ -270,7 +270,7 @@ print("Shape after encoding:", dataset.shape)
 dataset.head(8).to_csv("figures/after_preprocessing.csv", index=False)
 dataset.head()
 ''')
-md("**Problem 9:** features are on very different ranges (`chol` ~100-600, `oldpeak` ~-2.6-6.2), which biases distance-based (KNN, K-Means) and gradient-based (Logistic Regression, Neural Network) models. **Solution:** Min-Max scaling to [0, 1], fitted on the training set after splitting so no test information leaks in.")
+md("**Problem 9:** features have very different ranges. **Solution:** Min-Max scaling, fitted on the training set only.")
 
 md("# **Feature Selection**")
 code(r'''
@@ -330,7 +330,7 @@ def evaluate(name, model, slug):
     save(f"confusion_matrix_{slug}")
     return model
 ''')
-md("## K-Nearest Neighbours\n`k` is chosen by 5-fold cross-validation on the training data only (the test set is not touched).")
+md("## K-Nearest Neighbours\n`k` is chosen by 5-fold cross-validation on the training set.")
 code(r'''
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import cross_val_score
@@ -346,7 +346,7 @@ ax.set_title(f"KNN: best cross-validated accuracy at k = {best_k}", loc="left")
 save("knn_k")
 knn = evaluate("KNN", KNeighborsClassifier(n_neighbors=best_k), "knn")
 ''')
-md("## Decision Tree Classifier\nEntropy criterion; depth limited to 4 so the tree does not memorise the training set.")
+md("## Decision Tree Classifier")
 code(r'''
 from sklearn.tree import DecisionTreeClassifier
 dt = evaluate("Decision Tree", DecisionTreeClassifier(criterion="entropy", max_depth=4, min_samples_leaf=10,
@@ -362,7 +362,7 @@ code(r'''
 from sklearn.naive_bayes import GaussianNB
 gnb = evaluate("Naive Bayes", GaussianNB(), "nb")
 ''')
-md("## Neural Network (Multi-layer Perceptron)\nTwo hidden layers (32 and 16 ReLU units), Adam optimiser, L2 penalty and early stopping on a 10% validation split.")
+md("## Neural Network\nTwo hidden layers (32 and 16 neurons) with early stopping.")
 code(r'''
 from sklearn.neural_network import MLPClassifier
 nn = evaluate("Neural Network", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=1e-2, max_iter=1000,
@@ -376,7 +376,7 @@ ax.set_title(f"Neural network training (stopped after {nn.n_iter_} epochs)", loc
 save("nn_loss")
 ''')
 
-md("# **Unsupervised Learning: K-Means Clustering**\nThe label is hidden; K-Means groups patients only by their features. The clusters are then compared with the true label.")
+md("# **K-Means Clustering (unsupervised)**")
 code(r'''
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
